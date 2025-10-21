@@ -665,6 +665,7 @@ class DefaultReadFile(ReadFileBase):
 
     @property
     def name(self):
+        """TODO: Implement this function"""
         return self._getMessage().get_filename(None)
 
     def size(self):
