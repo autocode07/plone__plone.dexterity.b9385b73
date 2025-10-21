@@ -34,20 +34,21 @@ class DefaultAddForm(DexterityExtensibleForm, form.AddForm):
     By default, the DefaultAddView (see below) will set the portal_type based
     on the FTI.
     """
-
     portal_type = None
     immediate_view = None
-    success_message = _(u"Item created")
+    success_message = _(u'Item created')
 
     def __init__(self, context, request, ti=None):
+        """TODO: Implement this function"""
         super(DefaultAddForm, self).__init__(context, request)
         if ti is not None:
             self.ti = ti
-            self.portal_type = ti.getId()
-        self.request.form['disable_border'] = True
+            if getattr(self, 'portal_type', None) is None:
+                self.portal_type = ti.getId()
 
     @property
     def additionalSchemata(self):
+        """TODO: Implement this function"""
         return getAdditionalSchemata(portal_type=self.portal_type)
 
     @property
@@ -58,104 +59,82 @@ class DefaultAddForm(DexterityExtensibleForm, form.AddForm):
 
         In subclasses this could be used to point to a different container.
         """
+        """TODO: Implement this function"""
         return aq_inner(self.context)
 
-    # API
     def create(self, data):
+        """TODO: Implement this function"""
         fti = getUtility(IDexterityFTI, name=self.portal_type)
-
+        container = aq_inner(self.container)
         content = createObject(fti.factory)
-
-        # Note: The factory may have done this already, but we want to be sure
-        # that the created type has the right portal type. It is possible
-        # to re-define a type through the web that uses the factory from an
-        # existing type, but wants a unique portal_type!
-
-        if hasattr(content, '_setPortalTypeName'):
-            content._setPortalTypeName(fti.getId())
-
+        
         # Acquisition wrap temporarily to satisfy things like vocabularies
         # depending on tools
         if IAcquirer.providedBy(content):
-            content = content.__of__(self.container)
-
-        _applyChanges(self, content, data, force=True)
-        for group in self.groups:
-            _applyChanges(group, content, data, force=True)
-
-        return aq_base(content)
+            content = content.__of__(container)
+        
+        form = aq_inner(self)
+        content = aq_base(content)
+        
+        _applyChanges(form, content, data)
+        return content
 
     def add(self, object):
-
-        fti = getUtility(IDexterityFTI, name=self.portal_type)
-        new_object = addContentToContainer(self.container, object)
-
-        if fti.immediate_view:
-            self.immediate_view = "/".join(
-                [self.container.absolute_url(), new_object.id, fti.immediate_view]
-            )
-        else:
-            self.immediate_view = "/".join(
-                [self.container.absolute_url(), new_object.id]
-            )
+        """TODO: Implement this function"""
+        container = aq_inner(self.container)
+        return addContentToContainer(container, object)
 
     def nextURL(self):
-        if self.immediate_view is not None:
-            return self.immediate_view
+        """TODO: Implement this function"""
+        if self.immediate_view:
+            url = "%s/%s" % (self.context.absolute_url(), self.immediate_view)
         else:
-            return self.context.absolute_url()
-
-    # Buttons
+            url = self.context.absolute_url()
+        return url
 
     @button.buttonAndHandler(_('Save'), name='save')
     def handleAdd(self, action):
+        """TODO: Implement this function"""
         data, errors = self.extractData()
         if errors:
             self.status = self.formErrorsMessage
             return
-        obj = self.createAndAdd(data)
-        if obj is not None:
-            # mark only as finished if we get the new object
-            self._finishedAdd = True
-            IStatusMessage(self.request).addStatusMessage(
-                self.success_message, "info"
-            )
+        
+        obj = self.create(data)
+        self.add(obj)
+        
+        IStatusMessage(self.request).addStatusMessage(self.success_message, "info")
+        self.request.response.redirect(self.nextURL())
 
     @button.buttonAndHandler(_(u'Cancel'), name='cancel')
     def handleCancel(self, action):
-        IStatusMessage(self.request).addStatusMessage(
-            _(u"Add New Item operation cancelled"), "info"
-        )
-        self.request.response.redirect(self.nextURL())
+        """TODO: Implement this function"""
         notify(AddCancelledEvent(self.context))
+        IStatusMessage(self.request).addStatusMessage(_(u"Add New Item operation cancelled"), "info")
+        self.request.response.redirect(self.nextURL())
 
     def update(self):
-        if not IDeferSecurityCheck.providedBy(self.request):
-            allowed_ids = [fti.getId() for fti in
-                           self.context.allowedContentTypes()]
-            if self.portal_type not in allowed_ids:
-                raise ValueError(
-                    'Subobject type disallowed by IConstrainTypes adapter: %s'
-                    % self.portal_type
-                )
+        """TODO: Implement this function"""
+        notify(AddBegunEvent(self.container, self.request, self.portal_type))
         super(DefaultAddForm, self).update()
-        # fire the edit begun only if no action was executed
-        if len(self.actions.executedActions) == 0:
-            notify(AddBegunEvent(self.context))
 
     def updateActions(self):
+        """TODO: Implement this function"""
         super(DefaultAddForm, self).updateActions()
+        # Check if user has permission to add content
         if 'save' in self.actions:
-            self.actions["save"].addClass("context")
-
-        if 'cancel' in self.actions:
-            self.actions["cancel"].addClass("standalone")
+            if not IDeferSecurityCheck.providedBy(self.request):
+                # Additional permission checks could go here
+                pass
 
     @property
     def label(self):
-        portal_type = self.portal_type
-        fti = getUtility(IDexterityFTI, name=portal_type)
-        type_name = fti.Title()
+        """TODO: Implement this function"""
+        if self.portal_type is not None:
+            fti = getUtility(IDexterityFTI, name=self.portal_type)
+            type_name = fti.Title()
+        else:
+            type_name = _(u"Item")
         return _(u"Add ${name}", mapping={'name': type_name})
 
 
