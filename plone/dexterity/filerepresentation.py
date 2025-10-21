@@ -108,7 +108,19 @@ class DAVResourceMixin(object):
     def manage_DAVget(self):
         """Get the body of the content item in a WebDAV response.
         """
-        return self.manage_FTPget()
+        reader = IRawReadFile(self, None)
+        if reader is None:
+            return ''
+    
+        # if the reader is an iterator that the publisher can handle, return
+        # it as-is. Otherwise, read the full contents
+        is_iface = IInterface.providedBy(IStreamIterator)
+        if is_iface and IStreamIterator.providedBy(reader):
+            return reader
+        if not is_iface and IStreamIterator.isImplementedBy(reader):
+            return reader
+    
+        return reader.read()
 
     @security.protected(permissions.View)
     def manage_FTPget(self, REQUEST=None, RESPONSE=None):
